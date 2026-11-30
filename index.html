@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoCampus AI | Omni-Volt Eco-Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #07110e;
+      color: #ecfdf5;
+    }
+    .glass {
+      background: rgba(13, 31, 26, 0.82);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+    }
+    .neon-glow {
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="glass sticky top-0 z-40 border-b border-emerald-500/20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 font-extrabold text-xl">
+          ♻️
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg text-white leading-tight">EcoCampus AI • Omni-Volt Eco-Hub</h1>
+          <p class="text-xs text-emerald-300/80">محفظة التحويش الجامعي والاقتصاد الدائري</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-2 text-sm">
+        <button onclick="switchTab('bin')" id="tab-bin" class="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition">
+          مسح QR والسلة الذكية
+        </button>
+        <button onclick="switchTab('prototype3d')" id="tab-prototype3d" class="px-4 py-2 rounded-lg bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900/70 font-semibold transition">
+          بروتوتايب 3D (Omni-Volt Eco-Hub)
+        </button>
+        <button onclick="switchTab('store')" id="tab-store" class="px-4 py-2 rounded-lg bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900/70 font-semibold transition">
+          محفظتي ومتجر النقاط
+        </button>
+      </nav>
+
+      <!-- Persistent Wallet Counter -->
+      <div class="flex items-center gap-3 bg-emerald-950/90 border border-emerald-400/40 px-4 py-2 rounded-xl neon-glow">
+        <span class="text-xs text-emerald-300">محفظة التحويش:</span>
+        <span id="points-display" class="text-xl font-extrabold text-emerald-400">0</span>
+        <span class="text-xs font-bold text-emerald-300">نقطة محفوظة</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- SECTION 1: QR SCANNER + SMART BIN -->
+    <section id="section-bin" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left: Real Camera QR Scanner -->
+      <div class="lg:col-span-5 glass rounded-2xl p-5 flex flex-col justify-between space-y-5">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xl font-extrabold text-white">1. امسحي كود السلة (QR)</h2>
+            <span id="session-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              بانتظار المسح
+            </span>
+          </div>
+          <p class="text-xs text-emerald-200/75 leading-relaxed mb-4">
+            افتحي الكاميرا وامسحي كود <strong>QR</strong> الموجود على شاشة السلة الذكية لربط حسابك وتجميع النقاط في محفظتك ومنع أي تلاعب.
+          </p>
+
+          <!-- Camera QR Reader Box -->
+          <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-3 text-center space-y-3">
+            <div id="qr-reader" class="w-full overflow-hidden rounded-lg"></div>
+            
+            <div class="flex flex-wrap gap-2 justify-center">
+              <button onclick="startQRScanner()" id="btn-start-scan" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+                📷 فتح الكاميرا لمسح QR
+              </button>
+              <button onclick="stopQRScanner()" id="btn-stop-scan" class="hidden px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition">
+                إيقاف الكاميرا
+              </button>
+              <button onclick="simulateQRScan()" class="px-3 py-2 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition">
+                ⚡ محاكاة مسح QR (بدون كاميرا)
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Session Info -->
+          <div id="active-session-box" class="hidden mt-4 bg-emerald-950/70 border border-emerald-400/40 rounded-xl p-3.5">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="text-emerald-300 font-bold">تم ربط السلة بنجاح:</span>
+              <span id="session-timer" class="text-amber-400 font-extrabold">45s</span>
+            </div>
+            <div id="scanned-bin-id" class="font-mono text-sm font-extrabold text-white">OMNI-HUB-01</div>
+            <p class="text-[11px] text-emerald-200/75 mt-1">الجلسة نشطة الآن! ارمي المخلفات لإضافة النقاط لمحفظتك.</p>
+          </div>
+        </div>
+
+        <!-- Anti-Cheat Rules -->
+        <div class="space-y-2 border-t border-emerald-500/15 pt-4">
+          <h3 class="text-xs font-bold text-emerald-300">حماية المحفظة ومنع الغش:</h3>
+          <div class="flex items-center justify-between text-xs bg-emerald-950/50 px-3 py-2 rounded-lg">
+            <span>حفظ النقاط التراكمي (Persistent Wallet)</span>
+            <span class="text-emerald-400 font-bold">مفعّل</span>
+          </div>
+          <div class="flex items-center justify-between text-xs bg-emerald-950/50 px-3 py-2 rounded-lg">
+            <span>منع تكرار تصوير نفس العنصر (pHash)</span>
+            <span class="text-emerald-400 font-bold">مفعّل</span>
+          </div>
+          <div class="flex items-center justify-between text-xs bg-emerald-950/50 px-3 py-2 rounded-lg">
+            <span>التحقق من الوزن والسقوط داخل السلة (IR)</span>
+            <span class="text-emerald-400 font-bold">مفعّل</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Throw Items & Accumulate Points -->
+      <div class="lg:col-span-7 glass rounded-2xl p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">2. ارمي المخلفات وحوّشي نقاطك</h2>
+            <p class="text-xs text-emerald-200/75">كل عنصر صحيح يضيف نقاطاً دائمة لمحفظتك (تظل محفوظة حتى لو أغلقتِ الصفحة)</p>
+          </div>
+          <button onclick="resetUsedItems()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            تصفير ذاكرة الصور للاختبار
+          </button>
+        </div>
+
+        <!-- Test Items -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button onclick="attemptThrow('plastic_bottle', 'زجاجة بلاستيك PET', 'RECYCLABLE', 15, 28, true, false)"
+            class="text-right p-3.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/25 transition group">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white group-hover:text-emerald-300">🍾 زجاجة بلاستيك</span>
+              <span class="text-xs font-extrabold text-emerald-400">+15 نقطة</span>
+            </div>
+            <p class="text-xs text-emerald-200/70 mt-1">مسار البلاستيك → خيوط 3D Printer</p>
+          </button>
+
+          <button onclick="attemptThrow('organic_peel', 'مخلفات عضوية (بقايا طعام/فاكهة)', 'ORGANIC', 20, 145, true, false)"
+            class="text-right p-3.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/25 transition group">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white group-hover:text-emerald-300">🍌 مخلفات عضوية</span>
+              <span class="text-xs font-extrabold text-emerald-400">+20 نقطة</span>
+            </div>
+            <p class="text-xs text-emerald-200/70 mt-1">مسار العضوي → سماد + بكتيريا بيوجاز → كهرباء</p>
+          </button>
+
+          <button onclick="attemptThrow('ewaste_pcb', 'قطعة إلكترونية / بوردة', 'E-WASTE', 35, 85, true, false)"
+            class="text-right p-3.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/25 transition group">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white group-hover:text-emerald-300">🔌 قطعة إلكترونية</span>
+              <span class="text-xs font-extrabold text-emerald-400">+35 نقطة</span>
+            </div>
+            <p class="text-xs text-emerald-200/70 mt-1">مسار الإلكترونيات → تفكيك وإعادة تدوير</p>
+          </button>
+
+          <button onclick="attemptThrow('plastic_bottle', 'غش: تصوير نفس الزجاجة مرة ثانية', 'RECYCLABLE', 15, 28, true, false)"
+            class="text-right p-3.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 transition group">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-rose-200">⚠️ غش: إعادة تصوير نفس العنصر</span>
+              <span class="text-xs font-extrabold text-rose-400">مرفوض</span>
+            </div>
+            <p class="text-xs text-rose-200/70 mt-1">يكشف تكرار بصمة الصورة (pHash)</p>
+          </button>
+        </div>
+
+        <!-- Pull-back Cheat Test -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-amber-950/30 border border-amber-500/30 rounded-xl p-3">
+          <div class="text-xs text-amber-200">
+            <strong>اختبار خدعة السحب:</strong> تصوير العنصر وسحبه للخارج بدون رميه داخل السلة
+          </div>
+          <button onclick="attemptThrow('pull_cheat_' + Date.now(), 'عنصر مسحوب للخارج', 'RECYCLABLE', 15, 0, false, true)"
+            class="text-xs px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">
+            جرّب خدعة السحب
+          </button>
+        </div>
+
+        <!-- Verification Console Log -->
+        <div>
+          <div class="text-xs font-bold text-emerald-300 mb-2">سجل العمليات والتحقق الفوري:</div>
+          <div id="log-box" class="bg-slate-950/90 border border-emerald-500/20 rounded-xl p-3.5 h-44 overflow-y-auto space-y-2 text-xs font-mono">
+            <div class="text-emerald-400">[SYSTEM] المحفظة جاهزة. امسحي كود QR للسلة أولاً ثم ارمي المخلفات لتحويش النقاط...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 3D OMNI-VOLT ECO-HUB PROTOTYPE -->
+    <section id="section-prototype3d" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">بروتوتايب 3D: Omni-Volt Eco-Hub</h2>
+            <p class="text-xs text-emerald-200/75">اسحبي بالماوس أو بإصبعك لتدوير المجسم 360°، أو اختاري مرحلة من المراحل الثلاث</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="focusStation('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950">
+              المجسم الكامل
+            </button>
+            <button onclick="focusStation('step1')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
+              STEP I: الفرز والخلية الميكروبية (ORGANIC)
+            </button>
+            <button onclick="focusStation('step2')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
+              STEP II: مفاعل التحلل الحراري (PYROLYSIS)
+            </button>
+            <button onclick="focusStation('step3')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
+              STEP III: إعادة التدوير والمولد (+50 ECO)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-8 relative rounded-2xl overflow-hidden border border-emerald-500/25 bg-slate-950 min-h-[410px]">
+            <div id="three-canvas-container" class="w-full h-full min-h-[410px]"></div>
+            <div class="absolute bottom-3 right-3 bg-slate-950/85 border border-emerald-500/25 px-3 py-1.5 rounded-lg text-[11px] text-emerald-200">
+              🖱️ اسحبي لتدوير مجسم Omni-Volt Eco-Hub
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 bg-emerald-950/50 border border-emerald-500/20 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+            <div id="station-details">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 mb-2">
+                Omni-Volt Eco-Hub
+              </span>
+              <h3 class="text-base font-extrabold text-white mb-2">مكونات المجسم ومراحل التحويل</h3>
+              <ul class="space-y-2.5 text-xs text-emerald-100/90">
+                <li class="bg-slate-950/60 p-2.5 rounded-xl border border-emerald-500/15">
+                  <strong class="text-emerald-400">STEP I — كشك الفرز والخلية الميكروبية:</strong> إدخال المخلفات (ORGANIC / RECYCLABLE / E-WASTE) بشاشة حالة وتوجيه العضوي إلى <strong>Microbial Fuel Cell</strong> والسماد العضوي.
+                </li>
+                <li class="bg-slate-950/60 p-2.5 rounded-xl border border-emerald-500/15">
+                  <strong class="text-amber-400">STEP II — مفاعل التحلل الحراري (Pyrolysis Reactor):</strong> معالجة المواد عبر الأنابيب الملونة لإنتاج الطاقة والغازات المفيدة (البيوجاز).
+                </li>
+                <li class="bg-slate-950/60 p-2.5 rounded-xl border border-emerald-500/15">
+                  <strong class="text-sky-400">STEP III — غرفة التدوير والمولد ومكافآت ECO:</strong> فرز البلاستيك لخيوط 3D والإلكترونيات، وتشغيل <strong>Generator</strong> مع منح نقاط <strong>+50 ECO</strong>.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: SAVINGS WALLET & REWARDS STORE -->
+    <section id="section-store" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-5 space-y-6">
+        <!-- Savings Progress Bar -->
+        <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 flex-1 min-w-[240px]">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-emerald-300">هدف التحويش القادم (بكرة خيوط 3D كاملة = 200 نقطة)</span>
+              <span id="goal-percent" class="font-extrabold text-white">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-emerald-500/20">
+              <div id="goal-bar" class="h-full bg-gradient-to-l from-emerald-400 to-lime-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p class="text-[11px] text-emerald-200/75">رصيدك محفوظ تلقائياً على جهازك؛ كمّلي تجميع النقاط واستبدليها وقت ما تحبي.</p>
+          </div>
+          <button onclick="resetWallet()" class="text-xs px-3 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-500/30 transition">
+            تصفير المحفظة بالكامل
+          </button>
+        </div>
+
+        <!-- Store Cards -->
+        <div>
+          <h2 class="text-xl font-extrabold text-white mb-1">متجر استبدال النقاط داخل الجامعة</h2>
+          <p class="text-xs text-emerald-200/75 mb-4">استخدمي النقاط اللي حوّشتيها في خدمات ومستلزمات داخل الحرم الجامعي</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-emerald-950/60 border border-emerald-500/20 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">🖨️</div>
+                <h3 class="font-bold text-white text-sm">بكرة خيوط 3D Printer</h3>
+                <p class="text-xs text-emerald-200/70 mt-1">خيوط طباعة ثلاثية الأبعاد معاد تدويرها لمشاريع الكلية.</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-emerald-500/15 flex items-center justify-between">
+                <span class="font-extrabold text-emerald-400 text-sm">200 نقطة</span>
+                <button onclick="redeemReward(200, 'بكرة خيوط 3D Printer')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                  استبدال
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-emerald-950/60 border border-emerald-500/20 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">☕</div>
+                <h3 class="font-bold text-white text-sm">قسيمة كافتيريا الجامعة</h3>
+                <p class="text-xs text-emerald-200/70 mt-1">مشروب ساخن أو وجبة خفيفة من كافتيريا الجامعة.</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-emerald-500/15 flex items-center justify-between">
+                <span class="font-extrabold text-emerald-400 text-sm">50 نقطة</span>
+                <button onclick="redeemReward(50, 'قسيمة كافتيريا الجامعة')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                  استبدال
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-emerald-950/60 border border-emerald-500/20 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">📄</div>
+                <h3 class="font-bold text-white text-sm">رصيد طباعة وتصوير</h3>
+                <p class="text-xs text-emerald-200/70 mt-1">طباعة 25 ورقة محاضرات أو شيتات مجاناً.</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-emerald-500/15 flex items-center justify-between">
+                <span class="font-extrabold text-emerald-400 text-sm">40 نقطة</span>
+                <button onclick="redeemReward(40, 'رصيد طباعة 25 ورقة')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                  استبدال
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-emerald-950/60 border border-emerald-500/20 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">🔌</div>
+                <h3 class="font-bold text-white text-sm">حقيبة قطع إلكترونية</h3>
+                <p class="text-xs text-emerald-200/70 mt-1">حساسات ومكونات إلكترونية مفحوصة لمشاريع الطلاب.</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-emerald-500/15 flex items-center justify-between">
+                <span class="font-extrabold text-emerald-400 text-sm">100 نقطة</span>
+                <button onclick="redeemReward(100, 'حقيبة قطع إلكترونية')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                  استبدال
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transaction History -->
+        <div>
+          <h3 class="text-sm font-bold text-emerald-300 mb-2">سجل التحويش والعمليات المحفوظة:</h3>
+          <div id="history-list" class="bg-slate-950/80 border border-emerald-500/20 rounded-xl p-3 max-h-44 overflow-y-auto space-y-1.5 text-xs">
+            <div class="text-slate-400">لا توجد عمليات مسجلة بعد...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // --- Persistent Storage State ---
+    let points = parseInt(localStorage.getItem('ecocampus_points') || '0', 10);
+    let historyRecords = JSON.parse(localStorage.getItem('ecocampus_history') || '[]');
+    let usedHashes = new Set(JSON.parse(localStorage.getItem('ecocampus_hashes') || '[]'));
+
+    let qrScanner = null;
+    let sessionActive = false;
+    let sessionSeconds = 0;
+    let sessionInterval = null;
+    let threeInitialized = false;
+    let scene, camera, renderer, hubGroup, generatorLight;
+
+    function saveWallet() {
+      localStorage.setItem('ecocampus_points', points.toString());
+      localStorage.setItem('ecocampus_history', JSON.stringify(historyRecords));
+      localStorage.setItem('ecocampus_hashes', JSON.stringify([...usedHashes]));
+      updatePointsUI();
+    }
+
+    function updatePointsUI() {
+      document.getElementById('points-display').textContent = points;
+      const pct = Math.min(100, Math.round((points / 200) * 100));
+      document.getElementById('goal-percent').textContent = pct + '%';
+      document.getElementById('goal-bar').style.width = pct + '%';
+
+      const historyEl = document.getElementById('history-list');
+      if (historyRecords.length === 0) {
+        historyEl.innerHTML = '<div class="text-slate-400">لا توجد عمليات مسجلة بعد...</div>';
+      } else {
+        historyEl.innerHTML = historyRecords.slice().reverse().map(item => `
+          <div class="flex items-center justify-between bg-emerald-950/40 px-3 py-1.5 rounded-lg">
+            <span class="text-emerald-100">${item.title} <span class="text-slate-400 text-[10px]">(${item.time})</span></span>
+            <span class="font-bold ${item.delta > 0 ? 'text-emerald-400' : 'text-amber-400'}">
+              ${item.delta > 0 ? '+' + item.delta : item.delta} نقطة
+            </span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // --- Tabs ---
+    function switchTab(tab) {
+      ['bin', 'prototype3d', 'store'].forEach(t => {
+        document.getElementById('section-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition';
+        } else {
+          btn.className = 'px-4 py-2 rounded-lg bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900/70 font-semibold transition';
+        }
+      });
+      if (tab === 'prototype3d' && !threeInitialized) {
+        init3DHub();
+        threeInitialized = true;
+      }
+    }
+
+    function addLog(msg, type = 'info') {
+      const box = document.getElementById('log-box');
+      const color = type === 'success' ? 'text-emerald-400' : type === 'error' ? 'text-rose-400' : 'text-amber-300';
+      const time = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+      box.innerHTML += `<div class="${color}">[${time}] ${msg}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // --- QR Scanner Logic ---
+    function activateSession(binCode) {
+      sessionActive = true;
+      sessionSeconds = 45;
+      document.getElementById('session-badge').textContent = 'جلسة نشطة ✓';
+      document.getElementById('session-badge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+      document.getElementById('active-session-box').classList.remove('hidden');
+      document.getElementById('scanned-bin-id').textContent = binCode;
+
+      addLog(`تم مسح كود QR بنجاح (${binCode}) — الجلسة مفتوحة لمدة 45 ثانية لرمي المخلفات.`, 'success');
+
+      clearInterval(sessionInterval);
+      sessionInterval = setInterval(() => {
+        sessionSeconds--;
+        document.getElementById('session-timer').textContent = sessionSeconds + 's';
+        if (sessionSeconds <= 0) {
+          clearInterval(sessionInterval);
+          sessionActive = false;
+          document.getElementById('session-badge').textContent = 'انتهت الجلسة';
+          document.getElementById('session-badge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30';
+          document.getElementById('active-session-box').classList.add('hidden');
+          addLog('انتهت مهلة كود QR (45 ثانية). امسحي الكود مرة أخرى للمتابعة.', 'warn');
+        }
+      }, 1000);
+    }
+
+    function startQRScanner() {
+      document.getElementById('btn-start-scan').classList.add('hidden');
+      document.getElementById('btn-stop-scan').classList.remove('hidden');
+
+      qrScanner = new Html5Qrcode("qr-reader");
+      qrScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 200, height: 200 } },
+        (decodedText) => {
+          activateSession(decodedText);
+          stopQRScanner();
+        },
+        (err) => {}
+      ).catch(err => {
+        addLog('تعذّر فتح الكاميرا (تأكدي من منح صلاحية الكاميرا للمتصفح أو استخدمي زر المحاكاة).', 'error');
+        stopQRScanner();
+      });
+    }
+
+    function stopQRScanner() {
+      if (qrScanner) {
+        qrScanner.stop().then(() => {
+          qrScanner.clear();
+        }).catch(() => {});
+      }
+      document.getElementById('btn-start-scan').classList.remove('hidden');
+      document.getElementById('btn-stop-scan').classList.add('hidden');
+    }
+
+    function simulateQRScan() {
+      const randomBin = 'OMNI-HUB-' + Math.floor(10 + Math.random() * 89);
+      activateSession(randomBin);
+    }
+
+    // --- Anti-Cheat Throw & Persistent Savings ---
+    function attemptThrow(itemKey, label, category, reward, weightGrams, droppedInside, isPullCheat) {
+      if (!sessionActive) {
+        addLog('مرفوض: يجب مسح كود QR الخاص بالسلة أولاً لبدء الجلسة!', 'error');
+        return;
+      }
+
+      if (isPullCheat || !droppedInside) {
+        addLog(`مرفوض (${label}): حساس الأشعة تحت الحمراء (IR) لم يرصد سقوط العنصر داخل السلة!`, 'error');
+        return;
+      }
+
+      if (usedHashes.has(itemKey)) {
+        addLog(`مرفوض (${label}): تم اكتشاف تطابق بصمة الصورة (pHash) — لا يمكن تصوير نفس العنصر مرتين!`, 'error');
+        return;
+      }
+
+      usedHashes.add(itemKey);
+      points += reward;
+      historyRecords.push({
+        title: `رمي ${label} (${category})`,
+        delta: reward,
+        time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveWallet();
+      addLog(`تم التحقق (${label} • ${weightGrams}g) → أُضيفت +${reward} نقطة لمحفظتك الدائمة!`, 'success');
+    }
+
+    function resetUsedItems() {
+      usedHashes.clear();
+      saveWallet();
+      addLog('تم مسح ذاكرة بصمات الصور المؤقتة للاختبار (رصيدك المحفوظ لم يتأثر).', 'warn');
+    }
+
+    function resetWallet() {
+      if (confirm('هل تريدين تصفير رصيد المحفظة وسجل التحويش بالكامل؟')) {
+        points = 0;
+        historyRecords = [];
+        usedHashes.clear();
+        saveWallet();
+      }
+    }
+
+    // --- Rewards Store ---
+    function redeemReward(cost, title) {
+      if (points < cost) {
+        alert(`رصيدك المحفوظ حالياً (${points} نقطة) غير كافٍ. تحتاجين ${cost - points} نقطة إضافية لاستبدال "${title}".`);
+        return;
+      }
+      points -= cost;
+      historyRecords.push({
+        title: `استبدال: ${title}`,
+        delta: -cost,
+        time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveWallet();
+      alert(`تم استبدال "${title}" بنجاح! رصيدك المتبقي في المحفظة: ${points} نقطة.`);
+    }
+
+    // --- 3D Model: Omni-Volt Eco-Hub ---
+    function createLabelTexture(text, bgColor = '#111827', textColor = '#ffffff', fontSize = 36) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = textColor;
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      const tex = new THREE.CanvasTexture(canvas);
+      return tex;
+    }
+
+    function init3DHub() {
+      const container = document.getElementById('three-canvas-container');
+      const width = container.clientWidth || 700;
+      const height = container.clientHeight || 410;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060e0b);
+
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      camera.position.set(0, 3.6, 13.5);
+      camera.lookAt(0, 1.2, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      container.appendChild(renderer.domElement);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambient);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(6, 10, 8);
+      scene.add(keyLight);
+
+      hubGroup = new THREE.Group();
+      scene.add(hubGroup);
+
+      // Base board (dark frame + cardboard core)
+      const baseFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.35, 5.6),
+        new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.7 })
+      );
+      baseFrame.position.y = -0.35;
+      hubGroup.add(baseFrame);
+
+      const baseBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(11.8, 0.2, 5.2),
+        new THREE.MeshStandardMaterial({ color: 0x9c7a54, roughness: 0.85 })
+      );
+      baseBoard.position.y = -0.12;
+      hubGroup.add(baseBoard);
+
+      // Top Gantry Banner ("Omni-Volt Eco-Hub")
+      const postLeft = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 4.4, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 })
+      );
+      postLeft.position.set(-5.6, 2.0, -2.0);
+      hubGroup.add(postLeft);
+
+      const postRight = postLeft.clone();
+      postRight.position.set(5.6, 2.0, -2.0);
+      hubGroup.add(postRight);
+
+      const bannerBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(11.5, 1.25, 0.16),
+        new THREE.MeshStandardMaterial({ map: createLabelTexture('Omni-Volt Eco-Hub', '#141518', '#f8fafc', 44) })
+      );
+      bannerBoard.position.set(0, 3.65, -2.0);
+      hubGroup.add(bannerBoard);
+
+      // STEP I, STEP II, STEP III signs
+      const steps = [
+        { label: 'STEP I', x: -3.2 },
+        { label: 'STEP II', x: 0.0 },
+        { label: 'STEP III', x: 2.8 }
+      ];
+      steps.forEach(s => {
+        const sMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.7, 0.42, 0.1),
+          new THREE.MeshStandardMaterial({ map: createLabelTexture(s.label, '#18181b', '#e2e8f0', 28) })
+        );
+        sMesh.position.set(s.x, 2.72, -1.92);
+        hubGroup.add(sMesh);
+      });
+
+      // 1. Left Black Input Kiosk (80% screen + slots)
+      const kiosk = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 2.5, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.65 })
+      );
+      kiosk.position.set(-4.3, 1.2, 0.4);
+      hubGroup.add(kiosk);
+
+      const screen80 = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.3, 0.75),
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('80%', '#090d16', '#38bdf8', 58) })
+      );
+      screen80.position.set(-4.3, 1.85, 1.21);
+      hubGroup.add(screen80);
+
+      // 2. Microbial Fuel Cell (Transparent cylinder + organic soil)
+      const mfcGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.05, 1.05, 2.2, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.35, roughness: 0.1 })
+      );
+      mfcGlass.position.set(-1.9, 1.1, 0.3);
+      hubGroup.add(mfcGlass);
+
+      const soil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.98, 0.98, 0.75, 24),
+        new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.95 })
+      );
+      soil.position.set(-1.9, 0.38, 0.3);
+      hubGroup.add(soil);
+
+      // 3. Pyrolysis Reactor (Silver metal cylinder)
+      const pyrolysis = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.75, 0.75, 2.1, 24),
+        new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.65, roughness: 0.3 })
+      );
+      pyrolysis.position.set(-0.2, 1.05, 0.2);
+      hubGroup.add(pyrolysis);
+
+      // 4. Recycling Chamber (Metal box with window)
+      const recBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 2.5, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.5, roughness: 0.4 })
+      );
+      recBox.position.set(1.8, 1.25, 0.1);
+      hubGroup.add(recBox);
+
+      const windowPane = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 1.0, 0.1),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+      );
+      windowPane.position.set(1.8, 1.05, 1.02);
+      hubGroup.add(windowPane);
+
+      // Three colored curved pipes (Green, Gold/Tan, Blue)
+      const pipeConfigs = [
+        { color: 0x2f7d4a, yOffset: 0.25 },
+        { color: 0xc29b48, yOffset: 0.0 },
+        { color: 0x2563eb, yOffset: -0.25 }
+      ];
+      pipeConfigs.forEach(cfg => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-1.9, 2.1 + cfg.yOffset, 0.3),
+          new THREE.Vector3(-1.2, 2.7 + cfg.yOffset, 0.2),
+          new THREE.Vector3(0.6, 2.6 + cfg.yOffset, 0.15),
+          new THREE.Vector3(1.5, 2.2 + cfg.yOffset, 0.1)
+        ]);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.12, 12, false),
+          new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.4 })
+        );
+        hubGroup.add(tube);
+      });
+
+      // 5. Generator Box + Glowing Lamp
+      const genBox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 1.0, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0xb58b52, roughness: 0.6 })
+      );
+      genBox.position.set(3.2, 0.5, 1.2);
+      hubGroup.add(genBox);
+
+      const lamp = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.35, 0.55),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      lamp.position.set(3.2, 1.15, 1.2);
+      hubGroup.add(lamp);
+
+      generatorLight = new THREE.PointLight(0xfde047, 1.2, 5);
+      generatorLight.position.set(3.2, 1.5, 1.4);
+      hubGroup.add(generatorLight);
+
+      // 6. Right +50 ECO Kiosk & Coins Stack
+      const ecoKiosk = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 1.85, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.65 })
+      );
+      ecoKiosk.position.set(4.5, 0.92, 0.7);
+      hubGroup.add(ecoKiosk);
+
+      const ecoScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.75, 0.55),
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('+50 ECO', '#090d16', '#38bdf8', 42) })
+      );
+      ecoScreen.position.set(4.5, 1.4, 1.11);
+      hubGroup.add(ecoScreen);
+
+      for (let i = 0; i < 5; i++) {
+        const coin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.08, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
+        );
+        coin.position.set(4.65, 0.05 + i * 0.09, 1.75);
+        hubGroup.add(coin);
+      }
+
+      // Drag to rotate
+      let isDragging = false;
+      let prevX = 0, prevY = 0;
+      renderer.domElement.addEventListener('mousedown', (e) => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+      window.addEventListener('mouseup', () => { isDragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        hubGroup.rotation.y += dx * 0.008;
+        hubGroup.rotation.x = Math.max(-0.35, Math.min(0.45, hubGroup.rotation.x + dy * 0.006));
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!isDragging) hubGroup.rotation.y += 0.003;
+        generatorLight.intensity = 1.0 + Math.sin(Date.now() * 0.006) * 0.35;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    function focusStation(type) {
+      const details = document.getElementById('station-details');
+      if (type === 'step1') {
+        details.innerHTML = `
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 mb-2">STEP I</span>
+          <h3 class="text-base font-extrabold text-white mb-2">كشك الفرز والخلية الميكروبية (Microbial Fuel Cell)</h3>
+          <p class="text-xs text-emerald-100/85 leading-relaxed">
+            يستقبل الكشك المخلفات عبر مسارات <strong>ORGANIC</strong> و<strong>RECYCLABLE</strong> و<strong>E-WASTE</strong> مع مؤشر السعة (80%)، وتُوجَّه المخلفات العضوية للسماد والخلية الميكروبية لتوليد الطاقة الحيوية.
+          </p>`;
+      } else if (type === 'step2') {
+        details.innerHTML = `
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 mb-2">STEP II</span>
+          <h3 class="text-base font-extrabold text-white mb-2">مفاعل التحلل الحراري (Pyrolysis Reactor)</h3>
+          <p class="text-xs text-emerald-100/85 leading-relaxed">
+            تنتقل المخرجات عبر الأنابيب الملونة إلى مفاعل التحلل الحراري لإنتاج البيوجاز والوقود والمركبات الداعمة لنظام الطاقة الدائري داخل المحطة.
+          </p>`;
+      } else if (type === 'step3') {
+        details.innerHTML = `
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 mb-2">STEP III</span>
+          <h3 class="text-base font-extrabold text-white mb-2">غرفة التدوير والمولد ومكافآت +50 ECO</h3>
+          <p class="text-xs text-emerald-100/85 leading-relaxed">
+            تُعالج المواد القابلة للتدوير في <strong>Recycling Chamber</strong> (لإنتاج خيوط 3D وتدوير الإلكترونيات)، ويعمل <strong>Generator</strong> لتوليد الكهرباء مع منح مكافآت <strong>+50 ECO</strong> للمستخدم.
+          </p>`;
+      } else {
+        switchTab('prototype3d');
+        threeInitialized = false;
+        document.getElementById('three-canvas-container').innerHTML = '';
+        init3DHub();
+        threeInitialized = true;
+      }
+    }
+
+    // Load saved wallet on startup
+    updatePointsUI();
+  </script>
+</body>
+</html>
