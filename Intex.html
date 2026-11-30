@@ -1,0 +1,1202 @@
+
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>
+
+using EcoHub.Data;
+using EcoHub.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews();
+
+builder.Services.AddDbContext<EcoHubContext>(options =>
+    options.UseSqlite(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+    options.Password.RequiredLength = 8;
+    options.Password.RequireDigit = true;
+    options.Password.RequireUppercase = true;
+})
+.AddEntityFrameworkStores<EcoHubContext>()
+.AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    await IdentitySeed.InitializeAsync(
+        services,
+        app.Configuration);
+}
+
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Data Source=ecohub.db"
+  },
+  "IoT": {
+    "ApiKey": "CHANGE-THIS-TO-A-LONG-RANDOM-SECRET"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+
+using Microsoft.AspNetCore.Identity;
+
+namespace EcoHub.Models;
+
+public class ApplicationUser : IdentityUser
+{
+    public string FullName { get; set; } = "";
+}
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.Run();
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Models;
+
+public class WasteSubmission
+{
+    public int Id { get; set; }
+
+    [Required]
+    public string StudentUserId { get; set; } = "";
+
+    [Required]
+    public string WasteType { get; set; } = "";
+
+    [Range(0.1, 10000)]
+    public double QuantityKg { get; set; }
+
+    [MaxLength(500)]
+    public string Notes { get; set; } = "";
+
+    public string Status { get; set; } = "Pending";
+
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime? ReviewedAt { get; set; }
+
+    public string? ReviewedByUserId { get; set; }
+
+    public string? RejectionReason { get; set; }
+
+    public int? AwardedCoins { get; set; }
+}
+
+namespace EcoHub.Models;
+
+public class EcoCoinTransaction
+{
+    public int Id { get; set; }
+
+    public int SubmissionId { get; set; }
+
+    public string StudentUserId { get; set; } = "";
+
+    public string ApprovedByUserId { get; set; } = "";
+
+    public int Coins { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Models;
+
+public class SmartBin
+{
+    public int Id { get; set; }
+
+    [Required]
+    public string Name { get; set; } = "";
+
+    [Required]
+    public string Location { get; set; } = "";
+
+    public string WasteType { get; set; } = "مختلط";
+
+    [Range(0, 100)]
+    public int FillLevel { get; set; }
+
+    public string Status { get; set; } = "تعمل بشكل طبيعي";
+}
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Models;
+
+public class StudentAccount
+{
+    public int Id { get; set; }
+
+    [Required]
+    public string StudentName { get; set; } = "";
+
+    [Required]
+    public string StudentCode { get; set; } = "";
+
+    public int EcoCoins { get; set; }
+}
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Models;
+
+public class WasteRecord
+{
+    public int Id { get; set; }
+
+    [Required]
+    public string WasteType { get; set; } = "";
+
+    [Range(0.1, 100000)]
+    public double QuantityKg { get; set; }
+
+    [Required]
+    public string Route { get; set; } = "";
+
+    public string Notes { get; set; } = "";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Models;
+
+public class ContactMessage
+{
+    public int Id { get; set; }
+
+    [Required]
+    public string Name { get; set; } = "";
+
+    [Required, EmailAddress]
+    public string Email { get; set; } = "";
+
+    [Required]
+    public string Message { get; set; } = "";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+  
+using EcoHub.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcoHub.Data;
+
+public class EcoHubContext(
+    DbContextOptions<EcoHubContext> options)
+    : IdentityDbContext<ApplicationUser>(options)
+{
+    public DbSet<SmartBin> SmartBins => Set<SmartBin>();
+    public DbSet<WasteRecord> WasteRecords => Set<WasteRecord>();
+    public DbSet<StudentAccount> Students => Set<StudentAccount>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<WasteSubmission> WasteSubmissions => Set<WasteSubmission>();
+    public DbSet<EcoCoinTransaction> EcoCoinTransactions => Set<EcoCoinTransaction>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        // منع إضافة نقاط مرتين لنفس العملية
+        builder.Entity<EcoCoinTransaction>()
+            .HasIndex(x => x.SubmissionId)
+            .IsUnique();
+    }
+}
+     
+using EcoHub.Models;
+using Microsoft.AspNetCore.Identity;
+
+namespace EcoHub.Data;
+
+public static class IdentitySeed
+{
+    public static async Task InitializeAsync(
+        IServiceProvider services,
+        IConfiguration configuration)
+    {
+        using var scope = services.CreateScope();
+
+        var roles = scope.ServiceProvider
+            .GetRequiredService<RoleManager<IdentityRole>>();
+
+        var users = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        foreach (var role in new[] { "Admin", "Supervisor", "Student" })
+        {
+            if (!await roles.RoleExistsAsync(role))
+                await roles.CreateAsync(new IdentityRole(role));
+        }
+
+        // إنشاء المدير من بيانات سرية في إعدادات البيئة
+        var email = configuration["ECOHUB_ADMIN_EMAIL"];
+        var password = configuration["ECOHUB_ADMIN_PASSWORD"];
+
+        if (!string.IsNullOrWhiteSpace(email) &&
+            !string.IsNullOrWhiteSpace(password))
+        {
+            var user = await users.FindByEmailAsync(email);
+
+            if (user == null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = email,
+                    Email = email,
+                    EmailConfirmed = true,
+                    FullName = configuration["ECOHUB_ADMIN_NAME"]
+                               ?? "مدير النظام"
+                };
+
+                var result = await users.CreateAsync(user, password);
+
+                if (!result.Succeeded)
+                    throw new InvalidOperationException(
+                        string.Join("; ",
+                            result.Errors.Select(e => e.Description)));
+            }
+
+            if (!await users.IsInRoleAsync(user, "Admin"))
+                await users.AddToRoleAsync(user, "Admin");
+        }
+    }
+}
+  
+using Microsoft.AspNetCore.Identity;
+
+namespace EcoHub.Models;
+
+public class ApplicationUser : IdentityUser
+{
+    public string FullName { get; set; } = "";
+
+    public string StudentCode { get; set; } = "";
+}
+   
+using EcoHub.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
+
+namespace EcoHub.Controllers;
+
+public class AccountController(
+    SignInManager<ApplicationUser> signInManager,
+    UserManager<ApplicationUser> userManager) : Controller
+{
+    [HttpGet]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        ViewBag.ReturnUrl = returnUrl;
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(
+        LoginViewModel model, string? returnUrl = null)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var result = await signInManager.PasswordSignInAsync(
+            model.Email, model.Password, model.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            if (Url.IsLocalUrl(returnUrl))
+                return LocalRedirect(returnUrl!);
+
+            var user = await userManager.FindByEmailAsync(model.Email);
+
+            if (user != null &&
+                await userManager.IsInRoleAsync(user, "Student"))
+                return RedirectToAction("MySubmissions", "Student");
+
+            if (user != null &&
+                (await userManager.IsInRoleAsync(user, "Admin") ||
+                 await userManager.IsInRoleAsync(user, "Supervisor")))
+                return RedirectToAction("Dashboard", "Home");
+
+            return RedirectToAction("Index", "Home");
+        }
+
+        ModelState.AddModelError(
+            "", "البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await signInManager.SignOutAsync();
+        return RedirectToAction("Index", "Home");
+    }
+
+    [HttpGet]
+    public IActionResult AccessDenied()
+        => View();
+
+    [HttpGet]
+    public IActionResult Register()
+        => View(new RegisterViewModel());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(RegisterViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = new ApplicationUser
+        {
+            UserName = model.Email,
+            Email = model.Email,
+            FullName = model.FullName,
+            StudentCode = model.StudentCode
+        };
+
+        var result = await userManager.CreateAsync(
+            user, model.Password);
+
+        if (result.Succeeded)
+        {
+            // التسجيل العام ينشئ طالبًا فقط
+            await userManager.AddToRoleAsync(user, "Student");
+
+            await signInManager.SignInAsync(user, false);
+
+            return RedirectToAction(
+                "MySubmissions", "Student");
+        }
+
+        foreach (var error in result.Errors)
+            ModelState.AddModelError("", error.Description);
+
+        return View(model);
+    }
+}
+
+public class LoginViewModel
+{
+    [Required, EmailAddress]
+    public string Email { get; set; } = "";
+
+    [Required, DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
+    public bool RememberMe { get; set; }
+}
+
+public class RegisterViewModel
+{
+    [Required, StringLength(80)]
+    public string FullName { get; set; } = "";
+
+    [Required, EmailAddress]
+    public string Email { get; set; } = "";
+
+    [Required, StringLength(30)]
+    public string StudentCode { get; set; } = "";
+
+    [Required, MinLength(8), DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
+    [Required, DataType(DataType.Password)]
+    [Compare(nameof(Password))]
+    public string ConfirmPassword { get; set; } = "";
+}
+
+using EcoHub.Data;
+using EcoHub.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcoHub.Controllers;
+
+[Authorize(Roles = "Student")]
+public class StudentController(
+    EcoHubContext db,
+    UserManager<ApplicationUser> users) : Controller
+{
+    public async Task<IActionResult> MySubmissions()
+    {
+        var uid = users.GetUserId(User)!;
+
+        var submissions = await db.WasteSubmissions
+            .Where(x => x.StudentUserId == uid)
+            .OrderByDescending(x => x.SubmittedAt)
+            .ToListAsync();
+
+        return View(submissions);
+    }
+
+    [HttpGet]
+    public IActionResult SubmitWaste()
+        => View();
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitWaste(
+        string wasteType, double quantityKg, string? notes)
+    {
+        var allowed = new[]
+        {
+            "عضوي", "بلاستيك", "ورق", "صلب", "إلكتروني"
+        };
+
+        if (!allowed.Contains(wasteType) ||
+            quantityKg <= 0 || quantityKg > 10000)
+        {
+            ModelState.AddModelError(
+                "", "راجعي نوع المخلف والكمية.");
+
+            return View();
+        }
+
+        var submission = new WasteSubmission
+        {
+            StudentUserId = users.GetUserId(User)!,
+            WasteType = wasteType,
+            QuantityKg = quantityKg,
+            Notes = notes ?? ""
+        };
+
+        db.WasteSubmissions.Add(submission);
+        await db.SaveChangesAsync();
+
+        TempData["Message"] =
+            "تم إرسال العملية للمراجعة. لن تُضاف النقاط إلا بعد اعتماد المشرف.";
+
+        return RedirectToAction(nameof(MySubmissions));
+    }
+
+    public async Task<IActionResult> MyRewards()
+    {
+        var uid = users.GetUserId(User)!;
+
+        ViewBag.Total =
+            await db.EcoCoinTransactions
+                .Where(x => x.StudentUserId == uid)
+                .SumAsync(x => (int?)x.Coins) ?? 0;
+
+        var transactions = await db.EcoCoinTransactions
+            .Where(x => x.StudentUserId == uid)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync();
+
+        return View(transactions);
+    }
+}
+
+using EcoHub.Data;
+using EcoHub.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcoHub.Controllers;
+
+[Authorize(Roles = "Admin,Supervisor")]
+public class ReviewController(
+    EcoHubContext db,
+    UserManager<ApplicationUser> users) : Controller
+{
+    public async Task<IActionResult> Index()
+    {
+        var submissions = await db.WasteSubmissions
+            .OrderBy(x => x.Status == "Pending" ? 0 : 1)
+            .ThenByDescending(x => x.SubmittedAt)
+            .ToListAsync();
+
+        return View(submissions);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Approve(int id, int coins)
+    {
+        var item = await db.WasteSubmissions
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (item == null)
+            return NotFound();
+
+        if (item.Status != "Pending")
+        {
+            TempData["Message"] =
+                "تمت مراجعة هذه العملية بالفعل.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (coins < 1 || coins > 500)
+        {
+            TempData["Message"] =
+                "النقاط يجب أن تكون من 1 إلى 500.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        var reviewer = users.GetUserId(User)!;
+
+        item.Status = "Approved";
+        item.ReviewedAt = DateTime.UtcNow;
+        item.ReviewedByUserId = reviewer;
+        item.AwardedCoins = coins;
+
+        db.EcoCoinTransactions.Add(
+            new EcoCoinTransaction
+            {
+                SubmissionId = item.Id,
+                StudentUserId = item.StudentUserId,
+                ApprovedByUserId = reviewer,
+                Coins = coins
+            });
+
+        try
+        {
+            await db.SaveChangesAsync();
+
+            TempData["Message"] =
+                "تم اعتماد العملية وإضافة النقاط للطالب.";
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+
+            TempData["Message"] =
+                "تعذر الاعتماد؛ ربما تمت معالجة العملية مسبقًا.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reject(int id, string reason)
+    {
+        var item = await db.WasteSubmissions
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (item == null)
+            return NotFound();
+
+        if (item.Status == "Pending")
+        {
+            item.Status = "Rejected";
+
+            item.RejectionReason =
+                string.IsNullOrWhiteSpace(reason)
+                ? "لم تستوفِ شروط المراجعة"
+                : reason;
+
+            item.ReviewedAt = DateTime.UtcNow;
+            item.ReviewedByUserId = users.GetUserId(User);
+
+            await db.SaveChangesAsync();
+        }
+
+        TempData["Message"] = "تم تسجيل قرار الرفض.";
+
+        return RedirectToAction(nameof(Index));
+    }
+}
+
+using EcoHub.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EcoHub.Controllers;
+
+[Authorize(Roles = "Admin")]
+public class AdminController(
+    UserManager<ApplicationUser> users) : Controller
+{
+    [HttpGet]
+    public IActionResult CreateSupervisor()
+        => View();
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateSupervisor(
+        string fullName, string email, string password)
+    {
+        if (string.IsNullOrWhiteSpace(fullName) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password) ||
+            password.Length < 8)
+        {
+            ModelState.AddModelError(
+                "", "أدخلي الاسم والبريد وكلمة مرور 8 أحرف على الأقل.");
+
+            return View();
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            FullName = fullName,
+            EmailConfirmed = false
+        };
+
+        var result = await users.CreateAsync(user, password);
+
+        if (result.Succeeded)
+        {
+            await users.AddToRoleAsync(user, "Supervisor");
+
+            TempData["Message"] =
+                "تم إنشاء حساب المشرف. يجب التحقق من هويته وفق إجراءات الجامعة.";
+
+            return RedirectToAction(nameof(CreateSupervisor));
+        }
+
+        foreach (var error in result.Errors)
+            ModelState.AddModelError("", error.Description);
+
+        return View();
+    }
+}
+
+using EcoHub.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcoHub.Controllers;
+
+[ApiController]
+[Route("api/iot")]
+public class IoTController(
+    EcoHubContext db,
+    IConfiguration config) : ControllerBase
+{
+    [HttpPost("bin-reading")]
+    public async Task<IActionResult> ReceiveReading(
+        [FromBody] BinReading reading)
+    {
+        var expected = config["IoT:ApiKey"];
+
+        var supplied =
+            Request.Headers["X-ECOHUB-KEY"].FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(expected) ||
+            expected.StartsWith("CHANGE-") ||
+            !string.Equals(expected, supplied,
+                StringComparison.Ordinal))
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid IoT API key."
+            });
+        }
+
+        if (reading.BinId <= 0 ||
+            reading.FillLevel < 0 ||
+            reading.FillLevel > 100)
+        {
+            return BadRequest(new
+            {
+                message = "Invalid BinId or FillLevel."
+            });
+        }
+
+        var bin = await db.SmartBins
+            .FirstOrDefaultAsync(x => x.Id == reading.BinId);
+
+        if (bin == null)
+            return NotFound(new { message = "Bin not found." });
+
+        bin.FillLevel = reading.FillLevel;
+
+        bin.Status = bin.FillLevel >= 80
+            ? "تحتاج تفريغ"
+            : "تعمل بشكل طبيعي";
+
+        await db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            bin.Id,
+            bin.Name,
+            bin.FillLevel,
+            bin.Status,
+            receivedAt = DateTime.UtcNow
+        });
+    }
+}
+
+public record BinReading(int BinId, int FillLevel);
+
+using EcoHub.Data;
+using EcoHub.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcoHub.Controllers;
+
+public class HomeController(EcoHubContext db) : Controller
+{
+    public IActionResult Index()
+        => View();
+
+    [Authorize(Roles = "Admin,Supervisor")]
+    public async Task<IActionResult> Dashboard()
+    {
+        ViewBag.BinCount =
+            await db.SmartBins.CountAsync();
+
+        ViewBag.AlertBins =
+            await db.SmartBins.CountAsync(b => b.FillLevel >= 80);
+
+        ViewBag.TotalKg =
+            await db.WasteRecords.SumAsync(
+                w => (double?)w.QuantityKg) ?? 0;
+
+        ViewBag.StudentCount =
+            await db.WasteSubmissions
+                .Select(x => x.StudentUserId)
+                .Distinct()
+                .CountAsync();
+
+        ViewBag.TotalCoins =
+            await db.EcoCoinTransactions
+                .SumAsync(x => (int?)x.Coins) ?? 0;
+
+        ViewBag.PendingReviews =
+            await db.WasteSubmissions
+                .CountAsync(x => x.Status == "Pending");
+
+        ViewBag.WasteByType =
+            await db.WasteRecords
+                .GroupBy(w => w.WasteType)
+                .Select(g => new
+                {
+                    Type = g.Key,
+                    Kg = g.Sum(x => x.QuantityKg)
+                })
+                .ToListAsync();
+
+        return View();
+    }
+
+    [Authorize(Roles = "Admin,Supervisor")]
+    public async Task<IActionResult> Bins()
+    {
+        var bins = await db.SmartBins
+            .OrderByDescending(b => b.FillLevel)
+            .ToListAsync();
+
+        return View(bins);
+    }
+
+    [Authorize(Roles = "Admin,Supervisor")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateBin(
+        int id, int fillLevel)
+    {
+        var bin = await db.SmartBins.FindAsync(id);
+
+        if (bin == null)
+            return NotFound();
+
+        bin.FillLevel = Math.Clamp(fillLevel, 0, 100);
+
+        bin.Status = bin.FillLevel >= 80
+            ? "تحتاج تفريغ"
+            : "تعمل بشكل طبيعي";
+
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Bins));
+    }
+
+    [Authorize(Roles = "Admin,Supervisor")]
+    public async Task<IActionResult> Sorting()
+    {
+        var records = await db.WasteRecords
+            .OrderByDescending(w => w.CreatedAt)
+            .ToListAsync();
+
+        return View(records);
+    }
+
+    [Authorize(Roles = "Admin,Supervisor")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddWaste(
+        string wasteType, double quantityKg, string? notes)
+    {
+        if (quantityKg <= 0 || quantityKg > 100000)
+            return BadRequest("الكمية غير صحيحة.");
+
+        var route = wasteType switch
+        {
+            "عضوي" =>
+                "استرداد الطاقة / خلايا الوقود الميكروبية",
+
+            "بلاستيك" or "ورق" =>
+                "إعادة التدوير وإنتاج منتجات مستدامة",
+
+            "صلب" =>
+                "الاسترداد الحراري الكيميائي / التحلل الحراري",
+
+            "إلكتروني" =>
+                "استرداد المعادن بالتعاون مع جهة متخصصة",
+
+            _ =>
+                "مراجعة يدوية وتحديد المسار"
+        };
+
+        db.WasteRecords.Add(new WasteRecord
+        {
+            WasteType = wasteType,
+            QuantityKg = quantityKg,
+            Route = route,
+            Notes = notes ?? ""
+        });
+
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Sorting));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Contact(
+        ContactMessage model)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Message"] =
+                "من فضلك راجعي البيانات المدخلة.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        db.ContactMessages.Add(model);
+
+        await db.SaveChangesAsync();
+
+        TempData["Message"] =
+            "تم إرسال رسالتك بنجاح، شكرًا لتواصلك مع ECO-HUB.";
+
+        return RedirectToAction(nameof(Index));
+    }
+}
+
+@{
+    ViewData["Title"] = "تسجيل مخلفات";
+}
+
+<section class="section narrow">
+    <h1>تسجيل عملية فرز</h1>
+    <p>سجلي بيانات المخلفات وسيقوم مشرف معتمد بمراجعتها.</p>
+
+    <div asp-validation-summary="All"></div>
+
+    <form method="post">
+        @Html.AntiForgeryToken()
+
+        <label>نوع المخلف</label>
+        <select name="wasteType" required>
+            <option value="">اختاري النوع</option>
+            <option>عضوي</option>
+            <option>بلاستيك</option>
+            <option>ورق</option>
+            <option>صلب</option>
+            <option>إلكتروني</option>
+        </select>
+
+        <label>الكمية بالكيلوجرام</label>
+        <input name="quantityKg"
+               type="number"
+               min="0.1"
+               max="10000"
+               step="0.1"
+               required />
+
+        <label>تفاصيل إضافية</label>
+        <textarea name="notes" maxlength="500"></textarea>
+
+        <button type="submit">إرسال للمراجعة</button>
+    </form>
+</section>
+
+@model List<EcoHub.Models.WasteSubmission>
+
+@{
+    ViewData["Title"] = "عملياتي";
+}
+
+<section class="section">
+    <h1>عملياتي المسجلة</h1>
+
+    @if (TempData["Message"] != null)
+    {
+        <p>@TempData["Message"]</p>
+    }
+
+    <a asp-action="SubmitWaste">
+        تسجيل عملية جديدة
+    </a>
+
+    <table>
+        <thead>
+            <tr>
+                <th>النوع</th>
+                <th>الكمية</th>
+                <th>التاريخ</th>
+                <th>الحالة</th>
+                <th>النقاط</th>
+                <th>سبب الرفض</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.WasteType</td>
+                <td>@item.QuantityKg كجم</td>
+                <td>@item.SubmittedAt.ToLocalTime()</td>
+                <td>
+                    @(item.Status == "Pending"
+                        ? "قيد المراجعة"
+                        : item.Status == "Approved"
+                            ? "تم الاعتماد"
+                            : "مرفوضة")
+                </td>
+                <td>@(item.AwardedCoins?.ToString() ?? "—")</td>
+                <td>@item.RejectionReason</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@model List<EcoHub.Models.EcoCoinTransaction>
+
+@{
+    ViewData["Title"] = "مكافآتي";
+}
+
+<section class="section">
+    <h1>مكافآت ECO Coins</h1>
+
+    <h2>رصيدك: @ViewBag.Total نقطة</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>رقم العملية</th>
+                <th>النقاط</th>
+                <th>تاريخ الاعتماد</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.SubmissionId</td>
+                <td>@item.Coins</td>
+                <td>@item.CreatedAt.ToLocalTime()</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@model List<EcoHub.Models.WasteSubmission>
+
+@{
+    ViewData["Title"] = "مراجعة العمليات";
+}
+
+<section class="section">
+    <h1>مراجعة عمليات الطلاب</h1>
+
+    @if (TempData["Message"] != null)
+    {
+        <p>@TempData["Message"]</p>
+    }
+
+    <table>
+        <thead>
+            <tr>
+                <th>رقم العملية</th>
+                <th>الطالب</th>
+                <th>نوع المخلف</th>
+                <th>الكمية</th>
+                <th>التفاصيل</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.StudentUserId</td>
+                <td>@item.WasteType</td>
+                <td>@item.QuantityKg كجم</td>
+                <td>@item.Notes</td>
+                <td>@item.Status</td>
+                <td>
+                    @if (item.Status == "Pending")
+                    {
+                        <form asp-action="Approve" method="post">
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden"
+                                   name="id"
+                                   value="@item.Id" />
+
+                            <input type="number"
+                                   name="coins"
+                                   min="1"
+                                   max="500"
+                                   value="10"
+                                   required />
+
+                            <button type="submit">
+                                اعتماد وإضافة نقاط
+                            </button>
+                        </form>
+
+                        <form asp-action="Reject" method="post">
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden"
+                                   name="id"
+                                   value="@item.Id" />
+
+                            <input name="reason"
+                                   placeholder="سبب الرفض" />
+
+                            <button type="submit">
+                                رفض العملية
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span>تمت المراجعة</span>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@{
+    ViewData["Title"] = "إنشاء مشرف";
+}
+
+<section class="section">
+    <h1>إنشاء حساب مشرف</h1>
+
+    <p>
+        الصفحة دي خاصة بمدير النظام فقط.
+        لا يوجد تسجيل ذاتي بدور مشرف.
+    </p>
+
+    <div asp-validation-summary="All"></div>
+
+    @if (TempData["Message"] != null)
+    {
+        <p>@TempData["Message"]</p>
+    }
+
+    <form method="post">
+        @Html.AntiForgeryToken()
+
+        <label>اسم المشرف</label>
+        <input name="fullName" required />
+
+        <label>البريد الإلكتروني</label>
+        <input name="email" type="email" required />
+
+        <label>كلمة المرور</label>
+        <input name="password"
+               type="password"
+               minlength="8"
+               required />
+
+        <button type="submit">
+            إنشاء حساب المشرف
+        </button>
+    </form>
+</section>
+
+@using EcoHub
+@using EcoHub.Models
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
