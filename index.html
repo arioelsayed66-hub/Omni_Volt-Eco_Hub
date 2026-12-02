@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SEE MORE — Luxor University Smart Campus 3D Masterpiece</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #030712;
+    font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+
+  /* Top Floating Glass HUD */
+  .hud-top {
+    position: fixed; top: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 30; gap: 10px;
+  }
+  .brand-emblem {
+    pointer-events: auto;
+    background: rgba(7, 13, 26, 0.72);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(52, 211, 153, 0.42);
+    border-radius: 20px;
+    padding: 9px 16px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 0 20px rgba(16, 185, 129, 0.14);
+  }
+  .emblem-orb {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: radial-gradient(circle, #a7f3d0 10%, #10b981 60%, #059669 100%);
+    box-shadow: 0 0 14px #10b981, 0 0 28px #34d399;
+    animation: pulseOrb 2s infinite ease-in-out;
+    flex-shrink: 0;
+  }
+  @keyframes pulseOrb {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.38); opacity: 0.7; }
+  }
+  .brand-main {
+    font-size: 13.5px; font-weight: 800; color: #f8fafc; letter-spacing: 0.2px;
+  }
+  .brand-metric {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10.5px; font-weight: 700; color: #38bdf8;
+    direction: ltr; margin-top: 1px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .brand-metric span.live-val { color: #facc15; }
+
+  .hud-controls {
+    pointer-events: auto;
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px;
+  }
+  .pill-btn {
+    background: rgba(9, 16, 32, 0.76);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #e2e8f0;
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-family: 'Cairo', sans-serif;
+    font-size: 11.5px; font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    white-space: nowrap;
+  }
+  .pill-btn:hover { border-color: rgba(56, 189, 248, 0.7); transform: translateY(-1px); }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(2, 132, 199, 0.35));
+    border-color: #34d399;
+    color: #ffffff;
+    box-shadow: 0 0 20px rgba(52, 211, 153, 0.32);
+  }
+
+  /* Interactive 2-Line Floating Inspector Card on Pavilion Tap */
+  #inspector-card {
+    position: fixed;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    z-index: 35;
+    background: rgba(6, 12, 24, 0.84);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    border-radius: 18px;
+    padding: 10px 18px;
+    min-width: 260px;
+    max-width: 90vw;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(250, 204, 21, 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  #inspector-card.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .insp-title {
+    font-size: 13px; font-weight: 800; color: #f8fafc;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .insp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .insp-sub {
+    font-size: 11.5px; font-weight: 700; color: #38bdf8; margin-top: 2px;
+  }
+  .insp-close {
+    background: rgba(255, 255, 255, 0.1);
+    border: none; color: #cbd5e1;
+    width: 24px; height: 24px; border-radius: 50%;
+    font-size: 13px; cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Bottom Camera Navigation Dock */
+  .hud-bottom {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 96vw;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(6, 12, 24, 0.78);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 6px 10px;
+    overflow-x: auto;
+    z-index: 30;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    scrollbar-width: none;
+  }
+  .hud-bottom::-webkit-scrollbar { display: none; }
+  .nav-pill {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #cbd5e1;
+    border-radius: 999px;
+    padding: 7px 13px;
+    font-family: 'Cairo', sans-serif;
+    font-size: 11.5px; font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.22s ease;
+  }
+  .nav-pill:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+  .nav-pill.active {
+    background: linear-gradient(135deg, #10b981, #0284c7);
+    color: #ffffff;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.45);
+  }
+
+  /* 3D Spatial Tags */
+  #labels-layer {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 15;
+  }
+  .spatial-tag {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    background: rgba(5, 11, 22, 0.76);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10.5px; font-weight: 700;
+    white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.2s ease;
+  }
+  .spatial-tag .pip { width: 7px; height: 7px; border-radius: 50%; }
+
+  @media (max-width: 680px) {
+    .hud-top { top: 10px; left: 10px; right: 10px; }
+    .brand-emblem { padding: 7px 12px; border-radius: 16px; }
+    .brand-main { font-size: 12px; }
+    .brand-metric { font-size: 9.5px; }
+    .pill-btn { padding: 6px 10px; font-size: 10.5px; }
+    .nav-pill { padding: 6px 10px; font-size: 10.5px; }
+    .spatial-tag { font-size: 9.5px; padding: 3px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="labels-layer"></div>
+
+<!-- Top Floating Glass HUD -->
+<div class="hud-top">
+  <div class="brand-emblem" onclick="resetFullView()">
+    <div class="emblem-orb"></div>
+    <div>
+      <div class="brand-main">SEE MORE • جامعة الأقصر</div>
+      <div class="brand-metric">
+        <span>Waste + Energy + Value</span>
+        <span>|</span>
+        <span class="live-val" id="kwh-counter">⚡ 1,420 kWh</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-controls">
+    <button class="pill-btn active" id="btn-theme" onclick="toggleTheme()">🌙 وضع العرض الليلي</button>
+    <button class="pill-btn active" id="btn-tour" onclick="toggleJudgeTour()">🎬 جولة تلقائية للجنة</button>
+    <button class="pill-btn active" id="btn-energy" onclick="toggleEnergyFlow()">⚡ تدفق الطاقة</button>
+    <button class="pill-btn" id="btn-fs" onclick="toggleFullScreen()">⛶ ملء الشاشة</button>
+  </div>
+</div>
+
+<!-- Minimalist 2-Line Glass Card when Tapping Any Pavilion -->
+<div id="inspector-card">
+  <div>
+    <div class="insp-title">
+      <span class="insp-dot" id="insp-dot"></span>
+      <span id="insp-title-text">مبنى التفاحة العضوية</span>
+    </div>
+    <div class="insp-sub" id="insp-sub-text">المخلفات العضوية → كهرباء + بيوجاز + سماد</div>
+  </div>
+  <button class="insp-close" onclick="dismissInspector()">✕</button>
+</div>
+
+<!-- Bottom Camera Fly-To Dock -->
+<div class="hud-bottom" id="nav-dock">
+  <button class="nav-pill active" data-id="overview" onclick="flyToPreset('overview', this)">🏛️ المجسم الكامل</button>
+  <button class="nav-pill" data-id="hub" onclick="flyToPreset('hub', this)">🔮 مسلة الأقصر والـ AI</button>
+  <button class="nav-pill" data-id="organic" onclick="flyToPreset('organic', this)">🍎 مبنى التفاحة العضوية</button>
+  <button class="nav-pill" data-id="plastic" onclick="flyToPreset('plastic', this)">🧴 برج البلاستيك والـ 3D</button>
+  <button class="nav-pill" data-id="ewaste" onclick="flyToPreset('ewaste', this)">💻 قلعة الشريحة الإلكترونية</button>
+  <button class="nav-pill" data-id="thermal" onclick="flyToPreset('thermal', this)">🥫 مفاعل التحلل الحراري</button>
+  <button class="nav-pill" data-id="power" onclick="flyToPreset('power', this)">⚡ محطة الكهرباء</button>
+  <button class="nav-pill" data-id="bins" onclick="flyToPreset('bins', this)">🪙 الحاويات و ECO Coins</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// ============================================================================
+// 1. CORE SCENE, CAMERA, RENDERER & TASTEFUL ARCHITECTURAL BLOOM
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const labelsLayer = document.getElementById('labels-layer');
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x030712, 0.0075);
+
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 350);
+camera.position.set(0, 29, 36);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.48, // subtle, crisp architectural bloom
+  0.6,
+  0.84
+);
+composer.addPass(bloomPass);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.minDistance = 8;
+controls.maxDistance = 72;
+controls.autoRotate = false;
+
+// ============================================================================
+// 2. PROCEDURAL STUDIO ENVIRONMENT & PBR TEXTURES (ZERO EXTERNAL ASSETS)
+// ============================================================================
+function createProceduralTex(drawFn, repX = 1, repY = 1) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  drawFn(c.getContext('2d'), 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const titaniumTex = createProceduralTex((ctx, w, h) => {
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(100,116,139,0.12)';
+    ctx.fillRect(0, y, w, 1);
+  }
+}, 4, 4);
+
+const luxorSandTex = createProceduralTex((ctx, w, h) => {
+  ctx.fillStyle = '#d4a359';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#b47b32' : '#f3d59b';
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+}, 8, 8);
+
+const waterCausticTex = createProceduralTex((ctx, w, h) => {
+  ctx.fillStyle = '#0369a1';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 36; i++) {
+    ctx.beginPath();
+    ctx.arc(Math.random() * w, Math.random() * h, 18 + Math.random() * 44, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}, 6, 6);
+
+const circuitTex = createProceduralTex((ctx, w, h) => {
+  ctx.fillStyle = '#070d19';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 3;
+  for (let i = 28; i < w; i += 52) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0); ctx.lineTo(i, i); ctx.lineTo(w, i);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(i, i, 5, 0, Math.PI * 2); ctx.fill();
+  }
+}, 2, 2);
+
+const holoDashTex = createProceduralTex((ctx, w, h) => {
+  ctx.fillStyle = '#030b17';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, w - 28, h - 28);
+  const vals = [130, 210, 175, 270, 240, 330, 295, 380];
+  vals.forEach((v, i) => {
+    ctx.fillStyle = i % 2 === 0 ? '#10b981' : '#38bdf8';
+    ctx.fillRect(42 + i * 55, h - 38 - v, 34, v);
+  });
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let x = 40; x <= w - 40; x += 12) {
+    const y = 175 + Math.sin(x * 0.025) * 55;
+    if (x === 40) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}, 1, 1);
+
+const ecoCoinTex = createProceduralTex((ctx, w, h) => {
+  const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2);
+  grad.addColorStop(0, '#fef08a');
+  grad.addColorStop(0.7, '#f59e0b');
+  grad.addColorStop(1, '#b45309');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 18;
+  ctx.beginPath(); ctx.arc(w / 2, h / 2, 215, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#451a03';
+  ctx.font = 'bold 115px Orbitron, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('ECO', w / 2, h / 2);
+}, 1, 1);
+
+// Studio PMREM Environment Map
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0x0c182c);
+envScene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(28, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.BackSide })
+));
+const strip1 = new THREE.Mesh(new THREE.BoxGeometry(40, 2, 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+strip1.position.set(0, 20, 14);
+envScene.add(strip1);
+const strip2 = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 40), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+strip2.position.set(-18, 14, 0);
+envScene.add(strip2);
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+scene.environmentIntensity = 0.78;
+
+// ============================================================================
+// 3. ATMOSPHERIC SKY DOME, STARS & ARCHITECTURAL LIGHTING RIG
+// ============================================================================
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x020617) },
+  midColor: { value: new THREE.Color(0x08142b) },
+  bottomColor: { value: new THREE.Color(0x102a46) }
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(170, 32, 24),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 bottomColor;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = normalize(vWorldPos + vec3(0.0, 22.0, 0.0)).y;
+        vec3 col = mix(bottomColor, midColor, smoothstep(-0.1, 0.26, h));
+        col = mix(col, topColor, smoothstep(0.26, 0.86, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  })
+);
+scene.add(skyDome);
+
+const starCount = 850;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.acos(Math.random() * 0.88 + 0.06);
+  const r = 135 + Math.random() * 25;
+  starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+  starPos[i * 3 + 1] = r * Math.cos(ph);
+  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const stars = new THREE.Points(
+  starGeo,
+  new THREE.PointsMaterial({ color: 0xf1f5f9, size: 0.55, transparent: true, opacity: 0.85 })
+);
+scene.add(stars);
+
+const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 0.9);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
+sunLight.position.set(26, 42, 24);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 105;
+sunLight.shadow.bias = -0.0004;
+const sd = 28;
+sunLight.shadow.camera.left = -sd;
+sunLight.shadow.camera.right = sd;
+sunLight.shadow.camera.top = sd;
+sunLight.shadow.camera.bottom = -sd;
+scene.add(sunLight);
+
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.8);
+rimLight.position.set(-28, 18, -24);
+scene.add(rimLight);
+
+const hubGlowLight = new THREE.PointLight(0x38bdf8, 3.8, 30, 1.5);
+hubGlowLight.position.set(0, 7.5, 0);
+scene.add(hubGlowLight);
+
+const powerGlowLight = new THREE.PointLight(0xfacc15, 4.5, 26, 1.5);
+powerGlowLight.position.set(0, 4.2, 11.2);
+scene.add(powerGlowLight);
+
+// ============================================================================
+// 4. SHARED ARCHITECTURAL MATERIALS & INTERACTIVE SELECTION REGISTRY
+// ============================================================================
+const mats = {
+  titaniumWhite: new THREE.MeshStandardMaterial({ map: titaniumTex, color: 0xf8fafc, roughness: 0.26, metalness: 0.25 }),
+  brushedTitanium: new THREE.MeshStandardMaterial({ map: titaniumTex, color: 0x94a3b8, roughness: 0.22, metalness: 0.88 }),
+  obsidian: new THREE.MeshStandardMaterial({ color: 0x090f1d, roughness: 0.2, metalness: 0.82 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.42, metalness: 0.95, roughness: 0.14 }),
+  copper: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.24, metalness: 0.9 }),
+  emeraldLush: new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55, metalness: 0.1 }),
+  glassAtrium: new THREE.MeshPhysicalMaterial({
+    color: 0xe0f2fe, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.05, transmission: 0.62, ior: 1.48
+  }),
+  glassEmerald: new THREE.MeshPhysicalMaterial({
+    color: 0x10b981, transparent: true, opacity: 0.44, roughness: 0.1, metalness: 0.06, transmission: 0.55, ior: 1.48
+  }),
+  glassCyan: new THREE.MeshPhysicalMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.1, metalness: 0.06, transmission: 0.52, ior: 1.52
+  }),
+  glowEmerald: new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 1.4 }),
+  glowCyan: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.45 }),
+  glowGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 1.5 }),
+  glowPurple: new THREE.MeshStandardMaterial({ color: 0xc08
